@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="./css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <title>AgendaFip - Crear Cuenta</title>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <h1>AgendaFip</h1>
+            <h2>Crear Cuenta</h2>
+            
+            <div id="mensaje" class="mensaje"></div>
+            
+            <form id="registroForm">
+                <div class="form-group">
+                    <label for="nombreUsuario">Nombre de Usuario</label>
+                    <input type="text" id="nombreUsuario" required placeholder="Ingrese nombre de usuario">
+                </div>
+                
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" required placeholder="Ingrese su email">
+                </div>
+                
+                <div class="form-group">
+                    <label for="contraseña">Contraseña</label>
+                    <input type="password" id="contraseña" required placeholder="Mínimo 6 caracteres" minlength="6">
+                </div>
+                
+                <button type="submit" class="btn-primary">Registrarse</button>
+            </form>
+            
+            <p class="auth-link">¿Ya tenés cuenta? <a href="registro.html">Iniciá sesión</a></p>
+        </div>
+    </div>
+
+    <script src="./js/api.js"></script>
+    <script>
+    document.getElementById('registroForm')?.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const nombreUsuario = document.getElementById('nombreUsuario').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const contraseña = document.getElementById('contraseña').value;
+        const mensaje = document.getElementById('mensaje');
+        
+        if (!nombreUsuario || !email || !contraseña) {
+            mensaje.style.display = 'block';
+            mensaje.textContent = 'Completa todos los campos';
+            mensaje.className = 'mensaje error show';
+            return;
+        }
+        
+        try {
+            const response = await api.registrarUsuario(nombreUsuario, email, contraseña);
+            
+            if (response.success) {
+                mensaje.style.display = 'block';
+                mensaje.textContent = 'Usuario registrado. Ahora podés iniciar sesión.';
+                mensaje.className = 'mensaje success show';
+                
+                setTimeout(() => {
+                    window.location.href = 'registro.html';
+                }, 2000);
+            }
+        } catch (error) {
+            mensaje.style.display = 'block';
+            mensaje.textContent = (error.message || 'Error al registrar');
+            mensaje.className = 'mensaje error show';
+        }
+    });
+    </script>
+</body>
+</html>

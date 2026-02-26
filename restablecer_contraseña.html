@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="./css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <title>AgendaFip - Restablecer Contraseña</title>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <h1>AgendaFip</h1>
+            <h2>Restablecer Contraseña</h2>
+            
+            <div id="mensaje" class="mensaje"></div>
+            
+            <form id="resetForm">
+                <div class="form-group">
+                    <label for="email">Email registrado</label>
+                    <input type="email" id="email" required placeholder="Ingrese su email">
+                </div>
+                
+                <button type="submit" class="btn-primary">Enviar enlace de recuperación</button>
+            </form>
+            
+            <p class="auth-link"><a href="registro.html">← Volver al inicio de sesión</a></p>
+        </div>
+    </div>
+
+    <script>
+    document.getElementById('resetForm')?.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const email = document.getElementById('email').value.trim();
+        const mensaje = document.getElementById('mensaje');
+        
+        if (!email) {
+            mensaje.style.display = 'block';
+            mensaje.textContent = 'Ingresá tu email';
+            mensaje.className = 'mensaje error show';
+            return;
+        }
+        
+        // NOTA: Esto es solo frontend. En un proyecto real, acá llamarías al backend
+        // para enviar un email con un token de recuperación.
+        mensaje.style.display = 'block';
+        mensaje.textContent = 'Si el email existe, recibirás un enlace de recuperación.';
+        mensaje.className = 'mensaje success show';
+        
+        document.getElementById('resetForm').reset();
+    });
+    </script>
+</body>
+</html>

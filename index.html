@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="./css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <title>AgendaFip - Inicio de Sesión</title>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <h1>AgendaFip</h1>
+            <h2>Iniciar Sesión</h2>
+            
+            <div id="mensaje" class="mensaje"></div>
+            
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="nombreUsuario">Nombre de Usuario</label>
+                    <input type="text" id="nombreUsuario" required placeholder="Ingrese su usuario">
+                </div>
+                
+                <div class="form-group">
+                    <label for="contraseña">Contraseña</label>
+                    <input type="password" id="contraseña" required placeholder="Ingrese su contraseña">
+                </div>
+                
+                <button type="submit" class="btn-primary">Ingresar</button>
+            </form>
+            
+            <p class="auth-link">¿No tenés cuenta? <a href="crear_usuario.html">Registrate</a></p>
+            <p class="auth-link"><a href="restablecer_contraseña.html">¿Olvidaste tu contraseña?</a></p>
+        </div>
+    </div>
+
+    <script src="./js/api.js"></script>
+    <script src="./js/script.js"></script>
+    <script>
+    document.getElementById('loginForm')?.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const nombreUsuario = document.getElementById('nombreUsuario').value.trim();
+        const contraseña = document.getElementById('contraseña').value;
+        const mensaje = document.getElementById('mensaje');
+        
+        try {
+            const response = await api.loginUsuario(nombreUsuario, contraseña);
+            
+            if (response.success && response.data) {
+                auth.guardarSesion(response.data);
+                window.location.href = 'agenda.html';
+            }
+        } catch (error) {
+            mensaje.style.display = 'block';
+            mensaje.textContent = (error.message || 'Credenciales incorrectas');
+            mensaje.className = 'mensaje error show';
+        }
+    });
+    </script>
+</body>
+</html>

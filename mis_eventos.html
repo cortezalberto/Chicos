@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="./css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <title>AgendaFip - Mis Eventos</title>
+</head>
+<body>
+    <header class="app-header">
+        <h1>AgendaFip</h1>
+        <button id="menuBtn" class="menu-btn">☰</button>
+        <div id="menuContent" class="dropdown-menu">
+            <a href="mis_eventos.html">Mis Eventos</a> 
+            <a href="agenda.html">Agendar Evento</a>
+            <a href="#" onclick="auth.cerrarSesion(); return false;">Cerrar Sesión</a>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <div class="encabezado">
+            <h2>Mis Eventos</h2>
+            <button id="btnNuevoEvento" class="btn-primary">+ Nuevo Evento</button>
+        </div>
+        
+        <div id="mensaje" class="mensaje"></div>
+        
+        <div id="listaEventos" class="lista-eventos">
+            <p class="cargando">Cargando eventos...</p>
+        </div>
+    </main>
+
+    <!-- Modal para editar evento -->
+    <div id="modalEditar" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" id="cerrarModal">&times;</span>
+            <h3>Editar Evento</h3>
+            <form id="formEditar">
+                <input type="hidden" id="editIdEvento">
+                
+                <div class="form-group">
+                    <label for="editNombre">Nombre del Evento</label>
+                    <input type="text" id="editNombre" required placeholder="Ej: Reunión de proyecto">
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="editFecha">Fecha</label>
+                        <input type="date" id="editFecha" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="editHora">Hora</label>
+                        <input type="time" id="editHora" required>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="editNota">Notas</label>
+                    <textarea id="editNota" placeholder="Detalles adicionales..." rows="3"></textarea>
+                </div>
+                
+                <div class="ubicacion-section">
+                    <label>Ubicación (opcional)</label>
+                    <input type="text" id="editDireccion" placeholder="Ej: Av. Corrientes 1234, Buenos Aires">
+                    <div id="mapaEditar" class="mapa-container"></div>
+                    <input type="hidden" id="editLat">
+                    <input type="hidden" id="editLng">
+                    <small>Click o arrastrá el marcador para ajustar la ubicación</small>
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="btnCancelarEditar">Cancelar</button>
+                    <button type="submit" class="btn-primary">Guardar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="./js/api.js"></script>
+    <script src="./js/script.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (!auth.verificarSesion()) return;
+        
+        const usuario = auth.obtenerSesion();
+        const listaEventos = document.getElementById('listaEventos');
+        const mensaje = document.getElementById('mensaje');
+        let mapEditar, markerEditar;
+        
+        async function cargarEventos(idUsuario) {
+            try {
+                const response = await api.obtenerEventosUsuario(idUsuario);
+                if (response.success && response.data) {
+                    mostrarEventos(response.data);
+                } else {
+                    listaEventos.innerHTML = '<p class="vacio">No tenés eventos agendados</p>';
+                }
+            } catch (error) {
+                console.error('Error cargando eventos:', error);
+                listaEventos.innerHTML = '<p class="error">Error al cargar eventos</p>';
+                mostrarMensaje('Error al cargar eventos', 'error');
+            }
+        }
+        
+        function mostrarEventos(eventos) {
+            if (!eventos || eventos.length === 0) {
+                listaEventos.innerHTML = '<p class="vacio">No tenés eventos agendados</p>';
+                return;
+            }
+            
+            eventos.sort((a, b) => {
+                const fechaA = new Date(`${a.fecha}T${a.hora}`);
+                const fechaB = new Date(`${b.fecha}T${b.hora}`);
+                return fechaA - fechaB;
+            });
+            
+            listaEventos.innerHTML = eventos.map(evento => {
+                const fechaFormateada = new Date(evento.fecha).toLocaleDateString('es-AR', {
+                    weekday: 'short', day: 'numeric', month: 'short'
+                });
+                
+                return `
+                <div class="evento-card" data-id="${evento.idEvento}">
+                    <div class="evento-header">
+                        <h4>${evento.nombreEvento}</h4>
+                        <span class="evento-fecha">${fechaFormateada} • ${evento.hora}</span>
+                    </div>
+                    ${evento.nota ? `<p class="evento-nota">${evento.nota}</p>` : ''}
+                    ${evento.ubicacion ? `
+                        <div class="evento-ubicacion">
+                            ${evento.ubicacion.direccion}
+                            <a href="https://www.google.com/maps?q=${evento.ubicacion.latitud},${evento.ubicacion.longitud}" 
+                               target="_blank" class="link-mapa">Ver en mapa →</a>
+                        </div>
+                    ` : ''}
+                    <div class="evento-actions">
+                        <button class="btn-editar" onclick="abrirModalEditar(${evento.idEvento})">✏️ Editar</button>
+                        <button class="btn-eliminar" onclick="confirmarEliminar(${evento.idEvento})">🗑️ Eliminar</button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+        
+        window.abrirModalEditar = async function(idEvento) {
+            try {
+                const response = await api.obtenerEventoPorId(idEvento);
+                if (response.success && response.data) {
+                    const evento = response.data;
+                    
+                    document.getElementById('editIdEvento').value = evento.idEvento;
+                    document.getElementById('editNombre').value = evento.nombreEvento;
+                    document.getElementById('editFecha').value = evento.fecha;
+                    document.getElementById('editHora').value = evento.hora;
+                    document.getElementById('editNota').value = evento.nota || '';
+                    
+                    inicializarMapaEditar();
+                    
+                    if (evento.ubicacion) {
+                        document.getElementById('editDireccion').value = evento.ubicacion.direccion;
+                        document.getElementById('editLat').value = evento.ubicacion.latitud;
+                        document.getElementById('editLng').value = evento.ubicacion.longitud;
+                        
+                        const lat = parseFloat(evento.ubicacion.latitud);
+                        const lng = parseFloat(evento.ubicacion.longitud);
+                        mapEditar.setView([lat, lng], 15);
+                        markerEditar.setLatLng([lat, lng]);
+                    }
+                    
+                    document.getElementById('modalEditar').style.display = 'flex';
+                    document.body.style.overflow = 'hidden';
+                }
+            } catch (error) {
+                console.error('Error al cargar evento:', error);
+                mostrarMensaje('Error al cargar el evento', 'error');
+            }
+        };
+        
+        function inicializarMapaEditar() {
+            const latDefault = -34.603684;
+            const lngDefault = -58.381559;
+            
+            if (mapEditar) {
+                mapEditar.remove();
+            }
+            
+            mapEditar = L.map('mapaEditar').setView([latDefault, lngDefault], 13);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap'
+            }).addTo(mapEditar);
+            
+            markerEditar = L.marker([latDefault, lngDefault], { draggable: true }).addTo(mapEditar);
+            
+            markerEditar.on('dragend', actualizarCoordenadasEditar);
+            mapEditar.on('click', function(e) {
+                markerEditar.setLatLng(e.latlng);
+                actualizarCoordenadasEditar();
+            });
+            
+            function actualizarCoordenadasEditar() {
+                const pos = markerEditar.getLatLng();
+                document.getElementById('editLat').value = pos.lat.toFixed(6);
+                document.getElementById('editLng').value = pos.lng.toFixed(6);
+            }
+        }
+        
+        window.confirmarEliminar = async function(idEvento) {
+            if (confirm('¿Estás seguro de eliminar este evento?\n\nEsta acción no se puede deshacer.')) {
+                try {
+                    const response = await api.eliminarEvento(idEvento);
+                    if (response.success) {
+                        mostrarMensaje('Evento eliminado correctamente', 'success');
+                        cargarEventos(usuario.idUsuario);
+                    }
+                } catch (error) {
+                    console.error('Error al eliminar:', error);
+                    mostrarMensaje((error.message || 'Error al eliminar'), 'error');
+                }
+            }
+        };
+        
+        document.getElementById('formEditar')?.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const idEvento = document.getElementById('editIdEvento').value;
+            const nombreEvento = document.getElementById('editNombre').value.trim();
+            const fecha = document.getElementById('editFecha').value;
+            const hora = document.getElementById('editHora').value;
+            const nota = document.getElementById('editNota').value.trim();
+            const lat = document.getElementById('editLat').value;
+            const lng = document.getElementById('editLng').value;
+            const direccion = document.getElementById('editDireccion').value.trim();
+            
+            if (!nombreEvento || !fecha || !hora) {
+                mostrarMensaje('Completa los campos obligatorios', 'error');
+                return;
+            }
+            
+            const ubicacion = (lat && lng) ? {
+                direccion: direccion || 'Ubicación seleccionada',
+                latitud: parseFloat(lat),
+                longitud: parseFloat(lng)
+            } : null;
+            
+            try {
+                const response = await api.actualizarEvento(
+                    idEvento, nombreEvento, fecha, hora, nota, usuario.idUsuario, ubicacion
+                );
+                
+                if (response.success) {
+                    mostrarMensaje('Evento actualizado correctamente', 'success');
+                    document.getElementById('modalEditar').style.display = 'none';
+                    document.body.style.overflow = '';
+                    cargarEventos(usuario.idUsuario);
+                }
+            } catch (error) {
+                console.error('Error al actualizar:', error);
+                mostrarMensaje((error.message || 'Error al actualizar'), 'error');
+            }
+        });
+        
+        function cerrarModal() {
+            document.getElementById('modalEditar').style.display = 'none';
+            document.body.style.overflow = '';
+            if (mapEditar) {
+                mapEditar.remove();
+                mapEditar = null;
+            }
+        }
+        
+        document.getElementById('cerrarModal')?.addEventListener('click', cerrarModal);
+        document.getElementById('btnCancelarEditar')?.addEventListener('click', cerrarModal);
+        
+        window.addEventListener('click', function(e) {
+            const modal = document.getElementById('modalEditar');
+            if (e.target === modal) {
+                cerrarModal();
+            }
+        });
+        
+        document.getElementById('btnNuevoEvento')?.addEventListener('click', () => {
+            window.location.href = 'agenda.html';
+        });
+        
+        window.mostrarMensaje = function(texto, tipo) {
+            mensaje.style.display = 'block';
+            mensaje.textContent = texto;
+            mensaje.className = 'mensaje ' + tipo + ' show';
+            
+            if (tipo === 'success') {
+                setTimeout(() => {
+                    mensaje.classList.remove('show');
+                    setTimeout(() => { mensaje.style.display = 'none'; }, 300);
+                }, 3000);
+            }
+        };
+        
+        cargarEventos(usuario.idUsuario);
+    });
+    </script>
+</body>
+</html>
